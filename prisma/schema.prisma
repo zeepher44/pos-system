@@ -1,0 +1,98 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CASHIER
+  ADMIN
+}
+
+enum OrderStatus {
+  COMPLETED
+  REFUNDED
+}
+enum Payments{
+  KPAY
+  CASH
+  WAVEPAY
+  CARD
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  action    String  // e.g., "CREATE_PRODUCT", "DELETE_ORDER"
+  entity    String  // e.g., "Product", "Order" 
+  entityId  Int     // what product or order was affected
+  details   String?  // "Stock changed from 10 to 5"
+  userId    Int     // who performed the action
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model User {
+  id   Int @id @default(autoincrement())
+  name String
+  email String @unique
+  password String
+  role Role @default(CASHIER)
+  orders Order[]
+  auditLogs AuditLog[]
+  createdAt DateTime @default(now())
+}
+
+model Category {
+  id Int @id @default(autoincrement())
+  name String @unique
+  products Product[]
+
+}
+
+model Product {
+  id  Int @id @default(autoincrement())
+  name String
+  price Float
+  sku String @unique // for product Barcode
+  categoryId Int
+  category Category @relation(fields : [categoryId], references: [id])
+  stock Int @default(0)
+  orderItems OrderItem[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Order {
+  id Int @id @default(autoincrement())
+  status OrderStatus @default(COMPLETED)
+  subtotal Float // before tax and discounts
+  taxRate Float @default(0.05) //5% tax
+  taxAmount Float // calculated as subtotal * taxRate
+  discountRate Float @default(0.0) // e.g., 0.1 for 10% discount
+  discountAmount Float // calculated as subtotal * discountRate
+  total Float
+  cashierId Int
+  payment Payments @default(CASH)
+  cashier User @relation(fields : [cashierId], references: [id])
+  items OrderItem[]
+  createdAt DateTime @default(now())
+}
+
+model OrderItem{
+  id Int @id @default(autoincrement())
+  orderId Int
+  order Order @relation (fields : [orderId] , references:[id])
+  productId Int
+  product Product @relation (fields: [productId], references: [id])
+  quantity Int 
+  unitPrice Float
+}
